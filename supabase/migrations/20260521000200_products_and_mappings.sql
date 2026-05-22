@@ -4,7 +4,7 @@
 
 CREATE TABLE products (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  internal_sku TEXT NOT NULL UNIQUE,
+  internal_sku TEXT NOT NULL,
   name TEXT NOT NULL,
   brand TEXT,
   jan TEXT,
@@ -27,7 +27,7 @@ CREATE TABLE products (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_products_internal_sku ON products (internal_sku) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uniq_products_internal_sku ON products (internal_sku) WHERE deleted_at IS NULL;
 CREATE INDEX idx_products_jan ON products (jan) WHERE deleted_at IS NULL;
 CREATE INDEX idx_products_category ON products (category_id) WHERE deleted_at IS NULL;
 CREATE INDEX idx_products_brand ON products (brand) WHERE deleted_at IS NULL;
@@ -46,11 +46,10 @@ CREATE TABLE product_mall_mappings (
   mall_sku TEXT,
   deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (mall_type, mall_product_id)
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_pmm_product ON product_mall_mappings (product_id) WHERE deleted_at IS NULL;
-CREATE INDEX idx_pmm_mall ON product_mall_mappings (mall_type, mall_product_id) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uniq_pmm_mall_product ON product_mall_mappings (mall_type, mall_product_id) WHERE deleted_at IS NULL;
 
 COMMENT ON TABLE product_mall_mappings IS '商品×モールの出品ID対応（単一テナント）';

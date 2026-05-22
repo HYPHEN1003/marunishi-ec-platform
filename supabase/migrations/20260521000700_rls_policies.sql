@@ -93,3 +93,5 @@ CREATE POLICY search_history_self_select ON search_history
 CREATE POLICY search_history_self_insert ON search_history
   FOR INSERT TO authenticated
   WITH CHECK (user_id = (SELECT auth.uid()));
+CREATE POLICY search_history_service ON search_history
+  FOR ALL TO service_role USING (true) WITH CHECK (true);

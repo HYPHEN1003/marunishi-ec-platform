@@ -2,8 +2,8 @@
 CREATE TABLE benchmark_shops (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
-  yahoo_seller_id TEXT UNIQUE,
-  rakuten_shop_code TEXT UNIQUE,  -- ドリフト解消（実装が参照しているが旧スキーマに未定義だった）
+  yahoo_seller_id TEXT,
+  rakuten_shop_code TEXT,  -- ドリフト解消（実装が参照しているが旧スキーマに未定義だった）
   base_url TEXT NOT NULL,
   priority INTEGER NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT true,
@@ -14,6 +14,8 @@ CREATE TABLE benchmark_shops (
   CHECK (yahoo_seller_id IS NOT NULL OR rakuten_shop_code IS NOT NULL)
 );
 
+CREATE UNIQUE INDEX uniq_benchmark_shops_yahoo ON benchmark_shops (yahoo_seller_id) WHERE deleted_at IS NULL AND yahoo_seller_id IS NOT NULL;
+CREATE UNIQUE INDEX uniq_benchmark_shops_rakuten ON benchmark_shops (rakuten_shop_code) WHERE deleted_at IS NULL AND rakuten_shop_code IS NOT NULL;
 CREATE INDEX idx_benchmark_shops_active ON benchmark_shops (priority DESC, is_active) WHERE deleted_at IS NULL;
 
 COMMENT ON TABLE benchmark_shops IS 'ベンチマーク店舗マスタ（楽天/Yahoo seller ID）';
