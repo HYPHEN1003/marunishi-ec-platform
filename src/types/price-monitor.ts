@@ -1,3 +1,15 @@
+import type { Database } from "./database.types";
+
+// products テーブルの型（database.types.ts から derive）
+export type Product = Database["public"]["Tables"]["products"]["Row"];
+export type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
+export type ProductUpdate = Database["public"]["Tables"]["products"]["Update"];
+
+// カテゴリ名を表示する場合の補助型（categories JOIN 用）
+export type ProductWithCategory = Product & {
+  category_name: string | null;
+};
+
 export interface SearchQuery {
   name?: string;
   jan?: string;
@@ -26,28 +38,6 @@ export interface SearchResult {
 export interface MallError {
   mall: string;
   message: string;
-}
-
-export interface Product {
-  id: string;
-  sku: string;
-  name: string;
-  brand: string | null;
-  jan: string | null;
-  model: string | null;
-  category: string | null;
-  my_price: number;
-  cost_price: number;
-  stock: number;
-  is_monitored: boolean;
-  last_suggestion_level?: string | null;
-  last_checked_at?: string | null;
-  sales_rank?: number | null;
-  // モール別 level（Phase: per-mall storage）
-  last_suggestion_level_yahoo?: string | null;
-  last_suggestion_level_rakuten?: string | null;
-  last_checked_at_yahoo?: string | null;
-  last_checked_at_rakuten?: string | null;
 }
 
 // 信号機モチーフの3段階: 対応推奨（赤）/ 経過観察（黄）/ 良好（緑）

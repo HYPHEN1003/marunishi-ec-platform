@@ -99,7 +99,7 @@ export function SearchForm({ onSearch, products }: SearchFormProps) {
                   onClick={() => quickSearch(p)}
                   disabled={isPending}
                 >
-                  {p.sku}: {p.name}
+                  {p.internal_sku}: {p.name}
                 </Button>
               ))}
             </div>

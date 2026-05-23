@@ -9,11 +9,11 @@ export default async function ProductsPage() {
   const { data, error } = await supabase
     .from("products")
     .select("*")
-    .order("sku");
+    .order("internal_sku");
 
   const products = (data ?? []) as Product[];
 
-  // 主モール方式: SKU-Y* は Yahoo戦線の level、SKU-R* は楽天戦線の level で集計（1 SKU = 1 カウント）
+  // 両モール方式: yahoo/rakuten の level を独立集計（1商品が両モール対象になりうる）
   function emptyCount() { return { total: 0, yahoo: 0, rakuten: 0 }; }
   const stats: Record<LevelKey, { total: number; yahoo: number; rakuten: number }> = {
     urgent: emptyCount(), watch: emptyCount(), good: emptyCount(), no_data: emptyCount(),
@@ -23,22 +23,21 @@ export default async function ProductsPage() {
     return v === "urgent" || v === "watch" || v === "good" ? v : "no_data";
   }
   for (const p of products) {
-    let lv: LevelKey = "no_data";
-    let mall: "yahoo" | "rakuten" | null = null;
-    if (p.sku.startsWith("SKU-Y")) {
-      lv = normalize(p.last_suggestion_level_yahoo);
-      mall = "yahoo";
-    } else if (p.sku.startsWith("SKU-R")) {
-      lv = normalize(p.last_suggestion_level_rakuten);
-      mall = "rakuten";
-    }
+    const lvY = normalize(p.last_suggestion_level_yahoo);
+    const lvR = normalize(p.last_suggestion_level_rakuten);
+    // 総合 level: より深刻なほうを代表値とする（urgent > watch > good > no_data）
+    const priority: Record<LevelKey, number> = { urgent: 3, watch: 2, good: 1, no_data: 0 };
+    const lv = priority[lvY] >= priority[lvR] ? lvY : lvR;
     stats[lv].total++;
-    if (mall) stats[lv][mall]++;
+    if (p.last_suggestion_level_yahoo != null) stats[lvY].yahoo++;
+    if (p.last_suggestion_level_rakuten != null) stats[lvR].rakuten++;
   }
 
-  const yahooCount = products.filter((p) => p.sku.startsWith("SKU-Y")).length;
-  const rakutenCount = products.filter((p) => p.sku.startsWith("SKU-R")).length;
-  const otherCount = products.length - yahooCount - rakutenCount;
+  const yahooCount = products.filter((p) => p.last_suggestion_level_yahoo != null).length;
+  const rakutenCount = products.filter((p) => p.last_suggestion_level_rakuten != null).length;
+  const otherCount = products.filter(
+    (p) => p.last_suggestion_level_yahoo == null && p.last_suggestion_level_rakuten == null
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -58,9 +57,9 @@ export default async function ProductsPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <SmallStat label="Yahoo由来" value={yahooCount} />
-        <SmallStat label="楽天由来" value={rakutenCount} />
-        {otherCount > 0 && <SmallStat label="その他" value={otherCount} />}
+        <SmallStat label="Yahoo監視中" value={yahooCount} />
+        <SmallStat label="楽天監視中" value={rakutenCount} />
+        {otherCount > 0 && <SmallStat label="未監視" value={otherCount} />}
       </div>
 
       {error && (

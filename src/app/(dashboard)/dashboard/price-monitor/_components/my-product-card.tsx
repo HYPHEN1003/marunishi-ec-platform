@@ -19,7 +19,7 @@ export function MyProductCard({ product, suggestion }: MyProductCardProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 px-4 py-2.5 text-sm">
       <span className="rounded bg-background px-2 py-0.5 text-xs font-mono font-medium">
-        {product.sku}
+        {product.internal_sku}
       </span>
       <span className="font-semibold">{product.name}</span>
       <span className="hidden h-4 w-px bg-border sm:inline-block" />
