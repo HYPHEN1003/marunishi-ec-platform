@@ -1,17 +1,21 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Product } from "@/types/price-monitor";
+import type { ProductWithCategory } from "@/types/price-monitor";
 import { ProductsTable } from "./_components/products-table";
 
 type LevelKey = "urgent" | "watch" | "good" | "no_data";
 
 export default async function ProductsPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from("products")
-    .select("*")
+    .select("*, category:categories(name)")
     .order("internal_sku");
 
-  const products = (data ?? []) as Product[];
+  // categories JOIN 結果を category_name フィールドに正規化
+  const products: ProductWithCategory[] = (rawData ?? []).map((p) => ({
+    ...p,
+    category_name: (p.category as { name: string } | null)?.name ?? null,
+  }));
 
   // 両モール方式: yahoo/rakuten の level を独立集計（1商品が両モール対象になりうる）
   function emptyCount() { return { total: 0, yahoo: 0, rakuten: 0 }; }

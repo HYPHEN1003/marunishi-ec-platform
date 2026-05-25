@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import type { Product } from "@/types/price-monitor";
+import type { ProductWithCategory } from "@/types/price-monitor";
 
 const LEVEL_BADGE: Record<string, { label: string; bg: string; text: string }> = {
   urgent: { label: "対応推奨", bg: "bg-red-100",   text: "text-red-700" },
@@ -14,7 +14,7 @@ type SourceFilter = "all" | "yahoo" | "rakuten";
 type LevelFilter = "all" | "urgent" | "watch" | "good" | "no_data";
 
 interface ProductsTableProps {
-  products: Product[];
+  products: ProductWithCategory[];
 }
 
 // 両モール方式: yahoo/rakuten の level からより深刻なほうを代表値とする
@@ -25,13 +25,13 @@ function normalizeLevel(raw: string | null | undefined): "urgent" | "watch" | "g
   return v === "urgent" || v === "watch" || v === "good" ? v : "no_data";
 }
 
-function primaryLevel(p: Product): "urgent" | "watch" | "good" | "no_data" {
+function primaryLevel(p: ProductWithCategory): "urgent" | "watch" | "good" | "no_data" {
   const lvY = normalizeLevel(p.last_suggestion_level_yahoo);
   const lvR = normalizeLevel(p.last_suggestion_level_rakuten);
   return LEVEL_PRIORITY[lvY] >= LEVEL_PRIORITY[lvR] ? lvY : lvR;
 }
 
-function primaryCheckedAt(p: Product): string | null | undefined {
+function primaryCheckedAt(p: ProductWithCategory): string | null | undefined {
   // より最近チェックされたほうのタイムスタンプを返す
   const tsY = p.last_checked_at_yahoo;
   const tsR = p.last_checked_at_rakuten;
@@ -56,8 +56,7 @@ export function ProductsTable({ products }: ProductsTableProps) {
       }
       if (search.trim()) {
         const needle = search.trim().toLowerCase();
-        const pWithCat = p as Product & { category_name?: string | null };
-        const haystack = [p.internal_sku, p.name, p.brand, p.model, pWithCat.category_name]
+        const haystack = [p.internal_sku, p.name, p.brand, p.model, p.category_name]
           .filter(Boolean)
           .map((x) => String(x).toLowerCase())
           .join(" ");
@@ -137,7 +136,7 @@ export function ProductsTable({ products }: ProductsTableProps) {
                     <td className="px-3 py-2.5 font-mono text-xs">{p.internal_sku}</td>
                     <td className="px-3 py-2.5">{p.brand ?? <span className="text-muted-foreground">-</span>}</td>
                     <td className="px-3 py-2.5 font-mono text-xs">{p.model ?? <span className="text-muted-foreground">-</span>}</td>
-                    <td className="px-3 py-2.5 text-xs">{(p as Product & { category_name?: string | null }).category_name ?? <span className="text-muted-foreground">-</span>}</td>
+                    <td className="px-3 py-2.5 text-xs">{p.category_name ?? <span className="text-muted-foreground">-</span>}</td>
                     <td className="max-w-[400px] px-3 py-2.5">
                       <span className="line-clamp-2 text-xs" title={p.name}>{p.name}</span>
                     </td>
