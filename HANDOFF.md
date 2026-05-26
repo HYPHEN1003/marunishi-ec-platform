@@ -65,3 +65,14 @@
 ## 未完了/今後の宿題（Phase B 以降）
 
 - `category_name` JOIN は loadProducts/loadProductsByLevel で実装済みだが、competitor 検索クエリ（`searchCompetitors`）と monitor 集計（`loadMonitorSummary`）は category_name 不要のため未対応（Phase B 以降で必要時のみ追加）。
+
+### Phase B 検討事項（Final reviewer 指摘）
+
+- **`orders.UNIQUE(mall_type, mall_order_id)` の取り扱い**: 現状は通常 UNIQUE。モール注文ID が再利用されない前提なら問題なし。CSV 取り込みパイプライン実装前に確認し、必要であれば `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL` への変更を検討
+- **`daily_sales_summary.UNIQUE(product_id, mall_type, date)` の NULL 扱い**: PostgreSQL の UNIQUE は NULL を区別するため、`product_id IS NULL` の重複 insert が発生し得る。upsert 設計時にポリシーを決定（NOT NULL 化 / 別ロジック）
+- **本番 Supabase への `db:push` 手順整備**: Phase B 開始前に本番DBクリーン状態確認と push 手順書化
+
+### Phase D 検討事項
+
+- `src/components/mobile-sidebar.tsx`（行32付近）の `violal_competitive_research` 表示名を `marunishi-ec-platform` に修正（UI 統合時）
+- `src/lib/providers/rakuten-provider.ts`（行8付近・コメント内）の旧名残存 — 機能影響なし、整理時に対応
