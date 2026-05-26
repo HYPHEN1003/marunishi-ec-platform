@@ -171,7 +171,7 @@ export function MonitorSummary({ onProductClick }: MonitorSummaryProps) {
                   <tbody>
                     {products.map((p) => (
                       <tr key={p.id} className="border-b hover:bg-background">
-                        <td className="px-3 py-2 font-mono text-xs">{p.sku}</td>
+                        <td className="px-3 py-2 font-mono text-xs">{p.internal_sku}</td>
                         <td className="px-3 py-2">{p.name}</td>
                         <td className="px-3 py-2 text-right tabular-nums">
                           ¥{p.my_price.toLocaleString()}

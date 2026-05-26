@@ -7,6 +7,7 @@ import { rakutenProvider } from "@/lib/providers/rakuten-provider";
 import { analyze } from "@/lib/suggestion-engine";
 import type {
   Product,
+  ProductWithCategory,
   CompetitorItem,
   Suggestion,
   SearchHistoryEntry,
@@ -263,15 +264,19 @@ export async function loadSearchHistory(): Promise<SearchHistoryEntry[]> {
   return (data ?? []) as SearchHistoryEntry[];
 }
 
-export async function loadProducts(): Promise<Product[]> {
+export async function loadProducts(): Promise<ProductWithCategory[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data: rawData } = await supabase
     .from("products")
-    .select("*")
+    .select("*, category:categories(name)")
     .eq("is_monitored", true)
-    .order("sku");
+    .order("internal_sku");
 
-  return (data ?? []) as Product[];
+  // categories JOIN 結果を category_name フィールドに正規化
+  return (rawData ?? []).map((p) => ({
+    ...p,
+    category_name: (p.category as { name: string } | null)?.name ?? null,
+  }));
 }
 
 export interface MonitorSummary {
@@ -289,55 +294,63 @@ export interface MonitorSummary {
   lastCheckedAt: string | null;
 }
 
+// categories JOIN 結果を category_name フィールドに正規化するヘルパー
+function normalizeWithCategory(rawData: Record<string, unknown>[]): ProductWithCategory[] {
+  return rawData.map((p) => ({
+    ...p,
+    category_name: (p.category as { name: string } | null)?.name ?? null,
+  })) as ProductWithCategory[];
+}
+
 export async function loadProductsByLevel(
   level: "urgent" | "watch" | "good",
   mall?: "yahoo" | "rakuten"
-): Promise<Product[]> {
+): Promise<ProductWithCategory[]> {
   const supabase = await createClient();
   const levelValues =
     level === "watch" ? ["watch", "recommend", "monitor"] : [level];
 
-  // 主モール方式: mall指定時は対応する SKU プレフィックス + そのモールの level カラムでフィルタ
+  // モール指定時: そのモールの level カラムで直接フィルタ（SKU プレフィックス分岐廃止）
   if (mall === "yahoo") {
-    const { data } = await supabase
+    const { data: rawData } = await supabase
       .from("products")
-      .select("*")
+      .select("*, category:categories(name)")
       .eq("is_monitored", true)
-      .like("sku", "SKU-Y%")
       .in("last_suggestion_level_yahoo", levelValues)
       .order("sales_rank");
-    return (data ?? []) as Product[];
+    return normalizeWithCategory(rawData ?? []);
   }
   if (mall === "rakuten") {
-    const { data } = await supabase
+    const { data: rawData } = await supabase
       .from("products")
-      .select("*")
+      .select("*, category:categories(name)")
       .eq("is_monitored", true)
-      .like("sku", "SKU-R%")
       .in("last_suggestion_level_rakuten", levelValues)
       .order("sales_rank");
-    return (data ?? []) as Product[];
+    return normalizeWithCategory(rawData ?? []);
   }
 
-  // mall 未指定時: 旧ロジック（combined level）
-  const { data } = await supabase
+  // mall 未指定時: いずれかのモールで該当 level の商品を返す（OR条件）
+  const { data: rawData } = await supabase
     .from("products")
-    .select("*")
+    .select("*, category:categories(name)")
     .eq("is_monitored", true)
-    .in("last_suggestion_level", levelValues)
+    .or(
+      `last_suggestion_level_yahoo.in.(${levelValues.map((v) => `"${v}"`).join(",")}),last_suggestion_level_rakuten.in.(${levelValues.map((v) => `"${v}"`).join(",")})`
+    )
     .order("sales_rank");
-  return (data ?? []) as Product[];
+  return normalizeWithCategory(rawData ?? []);
 }
 
 export async function loadMonitorSummary(): Promise<MonitorSummary> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("products")
-    .select("sku, last_suggestion_level_yahoo, last_suggestion_level_rakuten, last_checked_at_yahoo, last_checked_at_rakuten")
+    .select("internal_sku, last_suggestion_level_yahoo, last_suggestion_level_rakuten, last_checked_at_yahoo, last_checked_at_rakuten")
     .eq("is_monitored", true);
 
-  // 主モール方式: SKU-Y* は Yahoo戦線の level だけ、SKU-R* は楽天戦線の level だけを集計
-  // → 1 SKU = 1 カウント（合計が SKU 数と一致）
+  // 両モール方式: yahoo/rakuten の level を独立集計
+  // totalMonitored は商品数、countsByMall は各モール別の監視件数
   const counts = { urgent: 0, watch: 0, good: 0 };
   const countsByMall = {
     urgent: { yahoo: 0, rakuten: 0 },
@@ -352,25 +365,30 @@ export async function loadMonitorSummary(): Promise<MonitorSummary> {
   }
 
   (data ?? []).forEach((p) => {
-    const sku = String(p.sku ?? "");
-    let level: "urgent" | "watch" | "good" | null = null;
-    let mall: "yahoo" | "rakuten" | null = null;
-    let ts: string | null = null;
+    const lvY = normalize(p.last_suggestion_level_yahoo as string | null);
+    const lvR = normalize(p.last_suggestion_level_rakuten as string | null);
 
-    if (sku.startsWith("SKU-Y")) {
-      level = normalize(p.last_suggestion_level_yahoo as string | null);
-      mall = "yahoo";
-      ts = p.last_checked_at_yahoo as string | null;
-    } else if (sku.startsWith("SKU-R")) {
-      level = normalize(p.last_suggestion_level_rakuten as string | null);
-      mall = "rakuten";
-      ts = p.last_checked_at_rakuten as string | null;
+    // Yahoo の level を集計
+    if (lvY) {
+      countsByMall[lvY].yahoo++;
+    }
+    // 楽天の level を集計
+    if (lvR) {
+      countsByMall[lvR].rakuten++;
     }
 
-    if (level && mall) {
-      counts[level]++;
-      countsByMall[level][mall]++;
+    // 商品単位の総合 level（より深刻なほうを代表値）
+    const priority: Record<string, number> = { urgent: 3, watch: 2, good: 1 };
+    const pY = lvY ? priority[lvY] : 0;
+    const pR = lvR ? priority[lvR] : 0;
+    const representLevel = pY >= pR ? lvY : lvR;
+    if (representLevel) {
+      counts[representLevel]++;
     }
+
+    const tsY = p.last_checked_at_yahoo as string | null;
+    const tsR = p.last_checked_at_rakuten as string | null;
+    const ts = tsY && tsR ? (tsY > tsR ? tsY : tsR) : (tsY ?? tsR);
     if (ts && (!latestIso || ts > latestIso)) latestIso = ts;
   });
 

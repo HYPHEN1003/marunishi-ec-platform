@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import type { Product } from "@/types/price-monitor";
+import type { ProductWithCategory } from "@/types/price-monitor";
 
 const LEVEL_BADGE: Record<string, { label: string; bg: string; text: string }> = {
   urgent: { label: "対応推奨", bg: "bg-red-100",   text: "text-red-700" },
@@ -14,22 +14,31 @@ type SourceFilter = "all" | "yahoo" | "rakuten";
 type LevelFilter = "all" | "urgent" | "watch" | "good" | "no_data";
 
 interface ProductsTableProps {
-  products: Product[];
+  products: ProductWithCategory[];
 }
 
-// 主モール方式: SKU-Y* は Yahoo戦線の level/timestamp、SKU-R* は楽天戦線
-function primaryLevel(p: Product): "urgent" | "watch" | "good" | "no_data" {
-  let raw: string | null | undefined = null;
-  if (p.sku.startsWith("SKU-Y")) raw = p.last_suggestion_level_yahoo;
-  else if (p.sku.startsWith("SKU-R")) raw = p.last_suggestion_level_rakuten;
+// 両モール方式: yahoo/rakuten の level からより深刻なほうを代表値とする
+const LEVEL_PRIORITY: Record<string, number> = { urgent: 3, watch: 2, good: 1, no_data: 0 };
+
+function normalizeLevel(raw: string | null | undefined): "urgent" | "watch" | "good" | "no_data" {
   const v = raw === "recommend" || raw === "monitor" ? "watch" : raw;
   return v === "urgent" || v === "watch" || v === "good" ? v : "no_data";
 }
 
-function primaryCheckedAt(p: Product): string | null | undefined {
-  if (p.sku.startsWith("SKU-Y")) return p.last_checked_at_yahoo;
-  if (p.sku.startsWith("SKU-R")) return p.last_checked_at_rakuten;
-  return p.last_checked_at;
+function primaryLevel(p: ProductWithCategory): "urgent" | "watch" | "good" | "no_data" {
+  const lvY = normalizeLevel(p.last_suggestion_level_yahoo);
+  const lvR = normalizeLevel(p.last_suggestion_level_rakuten);
+  return LEVEL_PRIORITY[lvY] >= LEVEL_PRIORITY[lvR] ? lvY : lvR;
+}
+
+function primaryCheckedAt(p: ProductWithCategory): string | null | undefined {
+  // より最近チェックされたほうのタイムスタンプを返す
+  const tsY = p.last_checked_at_yahoo;
+  const tsR = p.last_checked_at_rakuten;
+  if (!tsY && !tsR) return null;
+  if (!tsY) return tsR;
+  if (!tsR) return tsY;
+  return tsY > tsR ? tsY : tsR;
 }
 
 export function ProductsTable({ products }: ProductsTableProps) {
@@ -39,14 +48,15 @@ export function ProductsTable({ products }: ProductsTableProps) {
 
   const filtered = useMemo(() => {
     return products.filter((p) => {
-      if (source === "yahoo" && !p.sku.startsWith("SKU-Y")) return false;
-      if (source === "rakuten" && !p.sku.startsWith("SKU-R")) return false;
+      // モールフィルタ: yahoo/rakuten の監視状態で判定
+      if (source === "yahoo" && p.last_suggestion_level_yahoo == null) return false;
+      if (source === "rakuten" && p.last_suggestion_level_rakuten == null) return false;
       if (level !== "all") {
         if (primaryLevel(p) !== level) return false;
       }
       if (search.trim()) {
         const needle = search.trim().toLowerCase();
-        const haystack = [p.sku, p.name, p.brand, p.model, p.category]
+        const haystack = [p.internal_sku, p.name, p.brand, p.model, p.category_name]
           .filter(Boolean)
           .map((x) => String(x).toLowerCase())
           .join(" ");
@@ -123,10 +133,10 @@ export function ProductsTable({ products }: ProductsTableProps) {
                 const checkedAt = primaryCheckedAt(p);
                 return (
                   <tr key={p.id} className="border-b hover:bg-muted/30">
-                    <td className="px-3 py-2.5 font-mono text-xs">{p.sku}</td>
+                    <td className="px-3 py-2.5 font-mono text-xs">{p.internal_sku}</td>
                     <td className="px-3 py-2.5">{p.brand ?? <span className="text-muted-foreground">-</span>}</td>
                     <td className="px-3 py-2.5 font-mono text-xs">{p.model ?? <span className="text-muted-foreground">-</span>}</td>
-                    <td className="px-3 py-2.5 text-xs">{p.category ?? <span className="text-muted-foreground">-</span>}</td>
+                    <td className="px-3 py-2.5 text-xs">{p.category_name ?? <span className="text-muted-foreground">-</span>}</td>
                     <td className="max-w-[400px] px-3 py-2.5">
                       <span className="line-clamp-2 text-xs" title={p.name}>{p.name}</span>
                     </td>
