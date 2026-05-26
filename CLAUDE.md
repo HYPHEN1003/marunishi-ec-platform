@@ -63,3 +63,68 @@ npm run db:start
 npm run db:reset
 npm run db:types
 ```
+
+### Supabase ローカル開発（Docker必須）
+```bash
+cd src
+npm run db:start           # ローカルSupabase起動
+npm run db:stop            # ローカルSupabase停止
+npm run db:reset           # DB リセット＆マイグレーション＆シード適用
+npm run db:diff            # ローカルDBの差分からマイグレーション生成
+npm run db:migration:new   # 空のマイグレーションファイル作成
+npm run db:push            # リモートDBにマイグレーション適用
+npm run db:types           # DBスキーマからTypeScript型を自動生成
+```
+
+</important>
+
+<important if="you are committing, creating branches, creating PR, or deploying">
+
+## 開発習慣ルール
+- mainに直接pushしない → feature branchを使う
+- Preview URLを必ず確認してからマージ
+- 2-3機能ごとにリファクタリングタイムを取る
+- 技術的判断は理由をドキュメントに残す
+
+</important>
+
+<important if="you are marking a task as complete or claiming work is done">
+
+## 完了前の検証
+- 「動くことを証明」してからタスク完了
+- Lighthouse 90+を出荷基準とする
+- 「シニアエンジニアがレビューしてOKを出すか？」を自問
+
+## ミスからの学習
+- 修正指示を受けたら tasks/lessons.md にパターンを記録
+- セッション開始時にlessons.mdを確認
+
+## セッション引き継ぎ（HANDOFF.md）
+- **セッション終了前に必ず `HANDOFF.md` を更新する**
+  - テンプレート: `docs/templates/HANDOFF.md`
+  - 記録内容: どこまでやったか / 何を試したか（失敗含む） / 次に何をすべきか / 検証基準
+- **次セッション開始時は最初に `HANDOFF.md` を読む**
+  - 「設計意図の消失」「コンテキスト汚染」を防ぐため
+  - lessons.md と併せて確認
+- HANDOFF.md はプロジェクトルートに配置し、git管理対象とする
+
+</important>
+
+<important if="you are implementing any user-facing page or component">
+
+## UI実装チェック
+- 空状態・エラー状態・ローディング状態を必ず実装する
+
+</important>
+
+
+<important if="you mention adopting a new tool, library, or external service">
+
+## 新規ツール導入の判断フロー
+1. **自作禁止リスト 17 項目**に該当するカテゴリか確認
+2. 該当する場合は **既定の選択肢（Supabase / Stripe / Sentry 等）を優先提案**
+3. 既定外を選ぶ理由が必要な場合は `docs/decisions/` に ADR で記録
+4. **引き算の原則**: 「**今週の売上に直結するか?**」を問う
+5. 導入が決まったら案件向け ADR またはプロジェクト記録に追加
+
+</important>
