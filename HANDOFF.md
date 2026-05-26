@@ -20,7 +20,7 @@
 | 5 | A-15 マイグレーション適用・検証 + A-16 型生成 | ✅ 11テーブル / forecasts CHECK / categories level トリガー / RLS 全有効化 | `d2a7f55` |
 | 6 | A-17 既存コード新スキーマ適合 | ✅ sku→internal_sku、SKU-Y/R 分岐除去、ProductWithCategory 型 | `9a8a65a` |
 | 6 | A-17 fix（categories JOIN クエリ追加） | ✅ select("*, category:categories(name)") | `0291934` |
-| 7 | A-18 HANDOFF更新 + A-19 検証 | ✅ 本コミット | TBD |
+| 7 | A-18 HANDOFF更新 + A-19 検証 | ✅ 本コミット | `1dd9bc7`（の前のコミット。本 fix コミットでこの行を更新） |
 
 ### 主な技術成果
 
